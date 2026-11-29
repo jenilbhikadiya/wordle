@@ -147,6 +147,14 @@ class AppTheme {
     colors: [Color(0xFFF6E3A1), gold, goldDeep],
   );
 
+  /// Violet platinum for the Mythic levels, 51 to 100.
+  static const mythic = Color(0xFFB79CFF);
+  static const mythicGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFF1EBFF), mythic, Color(0xFF6D3FD8)],
+  );
+
   static ThemeData premium() => _build(
     ColorScheme.fromSeed(seedColor: gold, brightness: Brightness.dark).copyWith(
       primary: gold,

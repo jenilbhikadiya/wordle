@@ -8,19 +8,24 @@ Route<T> premiumRoute<T>(Widget page) => MaterialPageRoute<T>(
   builder: (_) => Theme(data: AppTheme.premium(), child: page),
 );
 
-/// The premium backdrop: obsidian with a faint gold glow from the top.
+/// The premium backdrop: obsidian with a faint glow from the top, gold for
+/// Extreme levels and violet for Mythic ones.
 class PremiumBackdrop extends StatelessWidget {
   final Widget child;
-  const PremiumBackdrop({super.key, required this.child});
+  final bool mythic;
+  const PremiumBackdrop({super.key, required this.child, this.mythic = false});
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: RadialGradient(
-          center: Alignment(0, -1.1),
+          center: const Alignment(0, -1.1),
           radius: 1.3,
-          colors: [Color(0xFF2A2214), AppTheme.obsidian],
+          colors: [
+            mythic ? const Color(0xFF221836) : const Color(0xFF2A2214),
+            AppTheme.obsidian,
+          ],
         ),
       ),
       child: child,

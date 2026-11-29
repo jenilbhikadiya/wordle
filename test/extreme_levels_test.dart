@@ -1,3 +1,4 @@
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -5,6 +6,7 @@ import 'package:flutter_wordle/data/storage.dart';
 import 'package:flutter_wordle/data/word_repository.dart';
 import 'package:flutter_wordle/game/extreme_levels.dart';
 import 'package:flutter_wordle/game/game_controller.dart';
+import 'package:flutter_wordle/game/game_logic.dart';
 
 void enter(GameController game, String word) {
   for (final c in word.split('')) {
@@ -17,20 +19,20 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('level list', () {
-    test('has 50 numbered levels, ten per tier, no repeated word', () {
-      expect(extremeLevels, hasLength(50));
+    test('has 100 numbered levels, ten per tier, no repeated word', () {
+      expect(extremeLevels, hasLength(100));
       for (int i = 0; i < extremeLevels.length; i++) {
         final level = extremeLevels[i];
         expect(level.number, i + 1);
         expect(level.tier.index, i ~/ 10);
         expect(level.word, matches(RegExp(r'^[a-z]{4,6}$')));
       }
-      expect(extremeLevels.map((l) => l.word).toSet(), hasLength(50));
+      expect(extremeLevels.map((l) => l.word).toSet(), hasLength(100));
     });
 
     test('rules tighten tier by tier', () {
       final first = extremeLevels.first;
-      final last = extremeLevels.last;
+      final last = extremeLevels[49];
       expect(first.maxAttempts, 5);
       expect(first.hints, 1);
       expect(first.blindKeyboard, isFalse);
@@ -52,7 +54,8 @@ void main() {
       expect(isExtremeUnlocked(2, 0), isFalse);
       expect(isExtremeUnlocked(13, 12), isTrue);
       expect(isExtremeUnlocked(14, 12), isFalse);
-      expect(isExtremeUnlocked(51, 50), isFalse);
+      expect(isExtremeUnlocked(51, 50), isTrue);
+      expect(isExtremeUnlocked(101, 100), isFalse);
     });
   });
 
@@ -108,7 +111,7 @@ void main() {
     });
 
     test('running out of guesses loses without unlocking', () async {
-      final level = extremeLevels.last; // zigzag, 4 guesses
+      final level = extremeLevels[49]; // zigzag, 4 guesses
       final game = GameController(level: level);
       await game.start();
       expect(game.wordLength, 6);
@@ -136,6 +139,80 @@ void main() {
       await game.submit();
       expect(game.share(), startsWith('Wordle Future · Extreme 10 '));
       expect(game.share(), contains('1/5*'));
+    });
+  });
+
+  group('Mythic levels', () {
+    test('levels 51-100 are Mythic and add new rules', () {
+      final mythic = extremeLevels.skip(50).toList();
+      expect(mythic, hasLength(50));
+      expect(mythic.every((l) => l.tier.isMythic), isTrue);
+      expect(extremeLevels.take(50).any((l) => l.tier.isMythic), isFalse);
+      // Every Mythic level has at least one rule no Extreme level has
+      for (final l in mythic) {
+        expect(
+          l.countsOnly || l.timeLimit != null || l.sealed.isNotEmpty,
+          isTrue,
+          reason: '${l.number}',
+        );
+      }
+      // The final ten have every new rule at once
+      for (final l in extremeLevels.skip(90)) {
+        expect(l.countsOnly && l.timeLimit != null, isTrue);
+        expect(l.sealed, {'e', 'a', 's'});
+      }
+    });
+
+    test('no word uses a letter its level seals', () {
+      for (final l in extremeLevels) {
+        expect(
+          l.word.split('').any(l.sealed.contains),
+          isFalse,
+          reason: l.word,
+        );
+      }
+    });
+
+    test('count-only rows report counts and skip hard mode', () async {
+      final level = extremeLevels[50]; // ghoul
+      final game = GameController(level: level);
+      await game.start();
+      expect(game.countsOnly, isTrue);
+      expect(game.hardMode, isFalse);
+      expect(guessCounts('ghost', 'ghoul'), (correct: 3, present: 0));
+      expect(guessCounts('ought', 'ghoul'), (correct: 0, present: 4));
+      expect(guessCounts('ghoul', 'ghoul'), (correct: 5, present: 0));
+      game.dispose();
+    });
+
+    test('sealed letters cannot be typed', () async {
+      final game = GameController(level: extremeLevels[70]); // frolic
+      await game.start();
+      final messages = <String>[];
+      game.onMessage = (m, {isError = false}) => messages.add(m);
+      enter(game, 'frea');
+      expect(game.input, 'fr');
+      expect(messages, [
+        'E is sealed on this level',
+        'A is sealed on this level',
+      ]);
+    });
+
+    test('a timed level is lost when the clock runs out', () {
+      fakeAsync((async) {
+        final level = extremeLevels[60]; // frenzy, 90 seconds
+        GameResult? result;
+        final game = GameController(level: level)
+          ..onFinished = (r) => result = r;
+        game.start();
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 1));
+        expect(game.timeLeft, const Duration(seconds: 89));
+        async.elapse(const Duration(seconds: 90));
+        async.flushMicrotasks();
+        expect(game.status, GameStatus.lost);
+        expect(result?.timedOut, isTrue);
+      });
     });
   });
 }

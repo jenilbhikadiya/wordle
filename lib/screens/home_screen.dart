@@ -806,11 +806,12 @@ class _ExtremeCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 14),
-                const GoldText('50 EXTREME LEVELS', size: 20),
+                const GoldText('100 EXTREME LEVELS', size: 20),
                 const SizedBox(height: 6),
                 const Text(
                   'Rare words, look-alike traps, fewer guesses and a blind '
-                  'keyboard. Hard mode is always on.',
+                  'keyboard. Then 50 Mythic levels with hidden colours, a '
+                  'clock and sealed letters.',
                   style: TextStyle(color: muted, height: 1.35),
                 ),
                 const SizedBox(height: 16),
@@ -823,9 +824,11 @@ class _ExtremeCard extends StatelessWidget {
                           margin: const EdgeInsets.only(right: 4),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(3),
-                            gradient: cleared >= tier.lastLevel
-                                ? AppTheme.goldGradient
-                                : null,
+                            gradient: cleared < tier.lastLevel
+                                ? null
+                                : tier.isMythic
+                                ? AppTheme.mythicGradient
+                                : AppTheme.goldGradient,
                             color: cleared >= tier.lastLevel
                                 ? null
                                 : const Color(0xFF2A2830),

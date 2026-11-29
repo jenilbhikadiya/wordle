@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -20,6 +21,8 @@ class GameResult {
   final bool restored;
   // True the first time an Extreme level is cleared.
   final bool levelCleared;
+  // True when a timed level ran out of time.
+  final bool timedOut;
 
   const GameResult({
     required this.won,
@@ -28,6 +31,7 @@ class GameResult {
     required this.dayStreak,
     this.restored = false,
     this.levelCleared = false,
+    this.timedOut = false,
   });
 }
 
@@ -65,7 +69,7 @@ class GameController extends ChangeNotifier {
     this.level,
     this.unlimitedLength = 5,
     bool hardMode = false,
-  }) : hardMode = hardMode || level != null;
+  }) : hardMode = level != null ? level.hardMode : hardMode;
 
   bool get isDaily => dailyDate != null;
   bool get isExtreme => level != null;
@@ -78,6 +82,17 @@ class GameController extends ChangeNotifier {
 
   /// Whether the keyboard should show letter colours.
   bool get showKeyColors => !(level?.blindKeyboard ?? false);
+
+  /// Rows show only counts of right letters, not which tiles they are.
+  bool get countsOnly => level?.countsOnly ?? false;
+
+  /// Letters that cannot be typed this game.
+  Set<String> get sealed => level?.sealed ?? const {};
+
+  /// Time left on a timed level, or null when there is no clock.
+  Duration? timeLeft;
+  Timer? _clock;
+  bool _timedOut = false;
   int? get dailyNo => isDaily ? dailyNumber(dailyDate!) : null;
 
   GameStatus status = GameStatus.loading;
@@ -106,6 +121,9 @@ class GameController extends ChangeNotifier {
     hints.clear();
     input = '';
     result = null;
+    _clock?.cancel();
+    _timedOut = false;
+    timeLeft = level?.timeLimit;
     notifyListeners();
 
     final words = WordRepository.instance;
@@ -150,13 +168,39 @@ class GameController extends ChangeNotifier {
         restored: true,
       );
     }
+    if (timeLeft != null && status == GameStatus.playing) {
+      _clock = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    }
     notifyListeners();
     if (result != null) onFinished?.call(result!);
+  }
+
+  void _tick() {
+    if (status != GameStatus.playing) return _clock?.cancel();
+    timeLeft = timeLeft! - const Duration(seconds: 1);
+    if (timeLeft! <= Duration.zero) {
+      timeLeft = Duration.zero;
+      _clock?.cancel();
+      _timedOut = true;
+      // A row still flipping finishes the game itself once it lands
+      if (!_revealing) _finish(false);
+      return;
+    }
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
   }
 
   void type(String letter) {
     if (status != GameStatus.playing || _revealing) return;
     if (input.length >= wordLength) return;
+    if (sealed.contains(letter.toLowerCase())) {
+      return _reject('${letter.toUpperCase()} is sealed on this level');
+    }
     input += letter.toLowerCase();
     notifyListeners();
   }
@@ -189,7 +233,7 @@ class GameController extends ChangeNotifier {
     _revealing = false;
 
     final won = guess == target;
-    if (won || guesses.length >= maxAttempts) {
+    if (won || guesses.length >= maxAttempts || _timedOut) {
       await _finish(won);
     } else {
       notifyListeners();
@@ -202,6 +246,8 @@ class GameController extends ChangeNotifier {
   }
 
   Future<void> _finish(bool won) async {
+    if (isOver) return;
+    _clock?.cancel();
     status = won ? GameStatus.won : GameStatus.lost;
     final storage = Storage.instance;
     var firstClear = false;
@@ -227,6 +273,7 @@ class GameController extends ChangeNotifier {
       pointsEarned: points,
       dayStreak: dayStreak(await storage.playedDays(), DateTime.now()),
       levelCleared: firstClear,
+      timedOut: _timedOut && !won,
     );
     notifyListeners();
     onFinished?.call(result!);

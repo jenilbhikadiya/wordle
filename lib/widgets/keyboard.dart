@@ -10,12 +10,16 @@ class GameKeyboard extends StatelessWidget {
   final VoidCallback onEnter;
   final VoidCallback onBackspace;
 
+  /// Letters that cannot be used, drawn dimmed and struck through.
+  final Set<String> sealed;
+
   const GameKeyboard({
     super.key,
     required this.keyStates,
     required this.onLetter,
     required this.onEnter,
     required this.onBackspace,
+    this.sealed = const {},
   });
 
   static const _rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
@@ -66,6 +70,23 @@ class GameKeyboard extends StatelessWidget {
   Widget _letterKey(BuildContext context, String k) {
     final colors = GameColors.of(context);
     final state = keyStates[k];
+    if (sealed.contains(k)) {
+      return _Key(
+        flex: 2,
+        background: colors.key.withValues(alpha: 0.35),
+        foreground: colors.onKey.withValues(alpha: 0.3),
+        onTap: () => onLetter(k),
+        semanticLabel: '$k, sealed',
+        child: Text(
+          k.toUpperCase(),
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            decoration: TextDecoration.lineThrough,
+          ),
+        ),
+      );
+    }
     final bg = switch (state) {
       LetterState.correct => colors.correct,
       LetterState.present => colors.present,

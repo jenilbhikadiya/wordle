@@ -1,52 +1,126 @@
-// The Extreme levels: 50 hand-picked puzzles played in order, each one
-// harder than the last. Kept free of Flutter so the rules are easy to test.
+// The Extreme levels: 100 hand-picked puzzles played in order, each one
+// harder than the last. Levels 1-50 are Extreme; 51-100 are Mythic, which add
+// new rules on top. Kept free of Flutter so the rules are easy to test.
 
-/// The five tiers of Extreme levels, ten levels each. Every tier tightens the
-/// rules of the one before it.
+/// The ten tiers of levels, ten levels each. Every tier tightens the rules of
+/// the one before it.
 enum ExtremeTier {
+  // Extreme, levels 1-50
   gilded(
     name: 'Gilded',
     tagline: 'Rare letters and vowel-starved words',
-    rules: '5 guesses · Hard mode · 1 hint',
+    maxAttempts: 5,
+    hints: 1,
   ),
-  onyx(
-    name: 'Onyx',
-    tagline: 'Doubled letters and odd shapes',
-    rules: '5 guesses · Hard mode · No hints',
-  ),
+  onyx(name: 'Onyx', tagline: 'Doubled letters and odd shapes', maxAttempts: 5),
   obsidian(
     name: 'Obsidian',
     tagline: 'Six letters, few vowels, strange pairs',
-    rules: '5 guesses · Hard mode · No hints',
+    maxAttempts: 5,
   ),
   phantom(
     name: 'Phantom',
     tagline: 'Word traps with up to 17 look-alikes',
-    rules: '5 guesses · Hard mode · Blind keyboard',
+    maxAttempts: 5,
+    blind: true,
   ),
   sovereign(
     name: 'Sovereign',
-    tagline: 'The final ten. Four guesses. No mercy.',
-    rules: '4 guesses · Hard mode · Blind keyboard',
+    tagline: 'Four guesses. No mercy.',
+    maxAttempts: 4,
+    blind: true,
+  ),
+
+  // Mythic, levels 51-100
+  eclipse(
+    name: 'Eclipse',
+    tagline: 'No colours. Each row only tells you how many letters are right',
+    maxAttempts: 6,
+    blind: true,
+    countsOnly: true,
+  ),
+  inferno(
+    name: 'Inferno',
+    tagline: 'Big six-letter words against a 90-second clock',
+    maxAttempts: 4,
+    blind: true,
+    seconds: 90,
+  ),
+  voidTier(
+    name: 'Void',
+    tagline: 'E and A are sealed. Find words without them',
+    maxAttempts: 4,
+    blind: true,
+    sealed: 'ea',
+  ),
+  celestial(
+    name: 'Celestial',
+    tagline: 'Counts only, six letters, three minutes',
+    maxAttempts: 6,
+    blind: true,
+    countsOnly: true,
+    seconds: 180,
+  ),
+  infinity(
+    name: 'Infinity',
+    tagline: 'Every rule at once. The last ten levels',
+    maxAttempts: 6,
+    blind: true,
+    countsOnly: true,
+    seconds: 150,
+    sealed: 'eas',
   );
 
   final String name;
   final String tagline;
-  final String rules;
+  final int maxAttempts;
+  final int hints;
+  final bool blind;
+  final bool countsOnly;
+
+  /// Time limit for the whole level, or 0 for none.
+  final int seconds;
+
+  /// Letters that cannot be typed on this tier.
+  final String sealed;
 
   const ExtremeTier({
     required this.name,
     required this.tagline,
-    required this.rules,
+    required this.maxAttempts,
+    this.hints = 0,
+    this.blind = false,
+    this.countsOnly = false,
+    this.seconds = 0,
+    this.sealed = '',
   });
 
   int get firstLevel => index * 10 + 1;
   int get lastLevel => index * 10 + 10;
+
+  /// Mythic tiers are levels 51-100.
+  bool get isMythic => index >= ExtremeTier.eclipse.index;
+
+  /// Hard mode is on everywhere except count-only tiers, where it would give
+  /// away which letters are right.
+  bool get hardMode => !countsOnly;
+
+  /// The rules in one line, e.g. "4 guesses · Hard mode · Blind keyboard".
+  String get rules => [
+    '$maxAttempts guesses',
+    if (hardMode) 'Hard mode',
+    if (countsOnly) 'Counts only',
+    if (seconds > 0)
+      '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')} clock',
+    if (sealed.isNotEmpty) '${sealed.toUpperCase().split('').join(' ')} sealed',
+    if (hints > 0) '$hints hint' else if (!blind) 'No hints',
+    if (blind && !countsOnly) 'Blind keyboard',
+  ].join(' · ');
 }
 
-/// One Extreme level. Every level is played in hard mode.
+/// One level. The rules come from its tier.
 class ExtremeLevel {
-  /// 1 to 50.
+  /// 1 to 100.
   final int number;
   final String word;
   final ExtremeTier tier;
@@ -57,16 +131,25 @@ class ExtremeLevel {
   const ExtremeLevel(this.number, this.word, this.tier, this.twist);
 
   int get wordLength => word.length;
-
-  /// Guesses allowed: five, and only four in the final tier.
-  int get maxAttempts => tier == ExtremeTier.sovereign ? 4 : 5;
-
-  /// Letter reveals allowed. Only the first tier gets one.
-  int get hints => tier == ExtremeTier.gilded ? 1 : 0;
+  int get maxAttempts => tier.maxAttempts;
+  int get hints => tier.hints;
+  bool get hardMode => tier.hardMode;
 
   /// The on-screen keyboard stops showing letter colours, so every clue has
   /// to be read from the board.
-  bool get blindKeyboard => tier.index >= ExtremeTier.phantom.index;
+  bool get blindKeyboard => tier.blind;
+
+  /// Rows show only how many letters are in the right place and how many are
+  /// in the word, never which ones.
+  bool get countsOnly => tier.countsOnly;
+
+  /// Time limit, or null for none.
+  Duration? get timeLimit =>
+      tier.seconds > 0 ? Duration(seconds: tier.seconds) : null;
+
+  /// Letters that cannot be typed.
+  Set<String> get sealed =>
+      tier.sealed.split('').where((c) => c.isNotEmpty).toSet();
 
   /// Points for a win: more for higher tiers and for spare guesses.
   int pointsFor(int guessesUsed) =>
@@ -78,8 +161,13 @@ const _o = ExtremeTier.onyx;
 const _b = ExtremeTier.obsidian;
 const _p = ExtremeTier.phantom;
 const _s = ExtremeTier.sovereign;
+const _e = ExtremeTier.eclipse;
+const _i = ExtremeTier.inferno;
+const _v = ExtremeTier.voidTier;
+const _c = ExtremeTier.celestial;
+const _x = ExtremeTier.infinity;
 
-/// All 50 levels in play order.
+/// All 100 levels in play order.
 const List<ExtremeLevel> extremeLevels = [
   // Gilded: rare letters and vowel-starved words
   ExtremeLevel(1, 'vivid', _g, 'Two Vs and the same vowel twice'),
@@ -184,6 +272,70 @@ const List<ExtremeLevel> extremeLevels = [
     'zigzag',
     _s,
     'The final level: two Zs, two Gs, one I, one A',
+  ),
+  // Eclipse: count-only rows
+  ExtremeLevel(51, 'ghoul', _e, 'GH at the front and a rare OU pair'),
+  ExtremeLevel(52, 'plumb', _e, 'A silent B at the end'),
+  ExtremeLevel(53, 'dwarf', _e, 'DW is one of the rarest openings'),
+  ExtremeLevel(54, 'knelt', _e, 'A silent K and one vowel'),
+  ExtremeLevel(55, 'blitz', _e, 'Ends in TZ, with one vowel'),
+  ExtremeLevel(56, 'crimp', _e, 'Five letters, one vowel, two clusters'),
+  ExtremeLevel(57, 'whelp', _e, 'WH and LP around a lone E'),
+  ExtremeLevel(58, 'vixen', _e, 'V and X in five letters'),
+  ExtremeLevel(59, 'jumpy', _e, 'J, MP and a Y'),
+  ExtremeLevel(60, 'wrung', _e, 'A silent W and an NG ending'),
+
+  // Inferno: six letters against the clock
+  ExtremeLevel(61, 'frenzy', _i, 'NZ in the middle and a Y to finish'),
+  ExtremeLevel(62, 'cobweb', _i, 'Two Bs and a W, one vowel each side'),
+  ExtremeLevel(63, 'wizard', _i, 'W, Z and D with only I and A'),
+  ExtremeLevel(64, 'hijack', _i, 'An IJ pair that almost never happens'),
+  ExtremeLevel(65, 'jovial', _i, 'J and V with three vowels'),
+  ExtremeLevel(66, 'quiver', _i, 'QU and V together'),
+  ExtremeLevel(67, 'zodiac', _i, 'Starts with Z, ends with C'),
+  ExtremeLevel(68, 'wombat', _i, 'MB in the middle, with W and T at the ends'),
+  ExtremeLevel(69, 'sketch', _i, 'Five consonants: SK and TCH'),
+  ExtremeLevel(70, 'squash', _i, 'Two Ss, QU and SH'),
+
+  // Void: E and A are sealed
+  ExtremeLevel(71, 'frolic', _v, 'Only O and I to work with'),
+  ExtremeLevel(72, 'unlock', _v, 'U and O split by NL'),
+  ExtremeLevel(73, 'pundit', _v, 'Two vowels, four consonants'),
+  ExtremeLevel(74, 'muffin', _v, 'A double F between U and I'),
+  ExtremeLevel(75, 'hiccup', _v, 'A double C and no E or A'),
+  ExtremeLevel(76, 'puffin', _v, 'Twin of muffin, one letter apart'),
+  ExtremeLevel(77, 'uphill', _v, 'PH and a double L'),
+  ExtremeLevel(78, 'outwit', _v, 'Two Ts and an OU start'),
+  ExtremeLevel(79, 'tomboy', _v, 'Two Os and a Y'),
+  ExtremeLevel(80, 'goblin', _v, 'BL in the middle, O and I around it'),
+
+  // Celestial: counts only, six letters, three minutes
+  ExtremeLevel(81, 'glitch', _c, 'One vowel and TCH'),
+  ExtremeLevel(82, 'walrus', _c, 'LR: a pair you rarely try'),
+  ExtremeLevel(83, 'plight', _c, 'A silent GH, one vowel'),
+  ExtremeLevel(84, 'cypher', _c, 'Y and PH in place of vowels'),
+  ExtremeLevel(85, 'breezy', _c, 'A double E and a Z'),
+  ExtremeLevel(86, 'juggle', _c, 'J and a double G'),
+  ExtremeLevel(87, 'mayhem', _c, 'Two Ms and a Y in the middle'),
+  ExtremeLevel(88, 'oyster', _c, 'Starts with OY'),
+  ExtremeLevel(89, 'fathom', _c, 'TH between two lone vowels'),
+  ExtremeLevel(90, 'nuance', _c, 'Three vowels, two Ns'),
+
+  // Infinity: counts only, a clock, and E, A and S sealed
+  ExtremeLevel(91, 'hybrid', _x, 'Y stands in for a vowel'),
+  ExtremeLevel(92, 'python', _x, 'Y and TH, one real vowel'),
+  ExtremeLevel(93, 'uncork', _x, 'U and O, with NC and RK'),
+  ExtremeLevel(94, 'zircon', _x, 'Z at the front, a rare word'),
+  ExtremeLevel(95, 'turnip', _x, 'RN in the middle'),
+  ExtremeLevel(96, 'pulpit', _x, 'Two Ps, U and I'),
+  ExtremeLevel(97, 'oblong', _x, 'Two Os and an NG ending'),
+  ExtremeLevel(98, 'quorum', _x, 'QU, two Us and an M'),
+  ExtremeLevel(99, 'victor', _x, 'CT in the middle, O and I'),
+  ExtremeLevel(
+    100,
+    'cuckoo',
+    _x,
+    'The final level: only C, U, K and O, three of them twice',
   ),
 ];
 

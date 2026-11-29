@@ -20,7 +20,9 @@ class Board extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = 6.0;
-        final byWidth = (constraints.maxWidth - gap * (length - 1)) / length;
+        final spare = game.countsOnly ? _countsWidth + gap : 0.0;
+        final byWidth =
+            (constraints.maxWidth - spare - gap * (length - 1)) / length;
         final byHeight = (constraints.maxHeight - gap * (rows - 1)) / rows;
         final size = math
             .min(66.0, math.min(byWidth, byHeight))
@@ -51,11 +53,12 @@ class Board extends StatelessWidget {
         : isCurrent
         ? game.input
         : '';
-    final states = isSubmitted
-        ? scoreGuess(game.guesses[r], game.target)
-        : null;
     final isWinningRow =
         game.status == GameStatus.won && r == game.guesses.length - 1;
+    // Count-only levels never colour a row, except the winning one
+    final states = isSubmitted && (!game.countsOnly || isWinningRow)
+        ? scoreGuess(game.guesses[r], game.target)
+        : null;
 
     final row = Row(
       mainAxisSize: MainAxisSize.min,
@@ -79,6 +82,18 @@ class Board extends StatelessWidget {
                   Duration(milliseconds: 90 * c),
             ),
           ),
+        if (game.countsOnly) ...[
+          SizedBox(width: gap),
+          SizedBox(
+            width: _countsWidth,
+            child: isSubmitted && !isWinningRow
+                ? _RowCounts(
+                    counts: guessCounts(game.guesses[r], game.target),
+                    size: size,
+                  )
+                : null,
+          ),
+        ],
       ],
     );
 
@@ -96,6 +111,50 @@ class Board extends StatelessWidget {
         child: child,
       ),
       child: row,
+    );
+  }
+}
+
+const _countsWidth = 40.0;
+
+/// How many letters of a row are right, for count-only levels: green-style
+/// count for right place, yellow-style count for right letter, wrong place.
+class _RowCounts extends StatelessWidget {
+  final ({int correct, int present}) counts;
+  final double size;
+  const _RowCounts({required this.counts, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GameColors.of(context);
+    Widget chip(int n, Color color, String label) => Semantics(
+      label: '$n $label',
+      child: Container(
+        width: _countsWidth,
+        height: math.min(22, size / 2 - 2),
+        margin: const EdgeInsets.symmetric(vertical: 1),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: n > 0 ? color : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: color, width: 1.5),
+        ),
+        child: Text(
+          '$n',
+          style: TextStyle(
+            color: n > 0 ? colors.onTile : color,
+            fontWeight: FontWeight.w900,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        chip(counts.correct, colors.correct, 'in the right place'),
+        chip(counts.present, colors.present, 'in the word, wrong place'),
+      ],
     );
   }
 }

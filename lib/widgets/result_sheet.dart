@@ -62,7 +62,7 @@ class _ResultSheet extends StatelessWidget {
               won
                   ? 'Solved in ${game.guesses.length}/${game.maxAttempts}'
                   : game.isExtreme
-                  ? 'Out of guesses'
+                  ? (result.timedOut ? 'Out of time' : 'Out of guesses')
                   : 'The word was',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge?.copyWith(
@@ -209,7 +209,9 @@ class _LevelSummary extends StatelessWidget {
     if (!won) {
       headline = 'The word stays hidden. Try again.';
     } else if (last && result.levelCleared) {
-      headline = 'All 50 Extreme levels cleared. Legendary.';
+      headline = 'All ${extremeLevels.length} levels cleared. Legendary.';
+    } else if (result.levelCleared && level.number == 50) {
+      headline = 'Mythic levels unlocked';
     } else if (result.levelCleared && !last) {
       headline = 'Level ${level.number + 1} unlocked';
     } else {

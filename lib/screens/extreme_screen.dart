@@ -6,7 +6,7 @@ import '../theme/app_theme.dart';
 import '../theme/premium_route.dart';
 import 'game_screen.dart';
 
-/// The 50 Extreme levels, grouped by tier. Open it with [premiumRoute].
+/// The 100 Extreme and Mythic levels, grouped by tier. Open it with [premiumRoute].
 class ExtremeScreen extends StatefulWidget {
   const ExtremeScreen({super.key});
 
@@ -67,10 +67,11 @@ class _ExtremeScreenState extends State<ExtremeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Fifty of the hardest words we could find. Every level '
-                      'is played in hard mode, and the rules tighten with '
-                      'each tier. A lost level keeps its word secret, so '
-                      'you can try again.',
+                      'A hundred of the hardest words we could find, and the '
+                      'rules tighten with every tier. Levels 51 to 100 are '
+                      'Mythic: rows that only show counts, a clock and '
+                      'sealed letters. A lost level keeps its word secret, '
+                      'so you can try again.',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -78,6 +79,10 @@ class _ExtremeScreenState extends State<ExtremeScreen> {
                     const SizedBox(height: 16),
                     _Progress(cleared: _cleared),
                     for (final tier in ExtremeTier.values) ...[
+                      if (tier == ExtremeTier.eclipse) ...[
+                        const SizedBox(height: 36),
+                        _MythicBanner(cleared: _cleared),
+                      ],
                       const SizedBox(height: 28),
                       _TierHeader(tier: tier, cleared: _cleared),
                       const SizedBox(height: 14),
@@ -118,13 +123,19 @@ class _ExtremeScreenState extends State<ExtremeScreen> {
 class GoldText extends StatelessWidget {
   final String text;
   final double size;
-  const GoldText(this.text, {super.key, this.size = 16});
+  final Gradient gradient;
+  const GoldText(
+    this.text, {
+    super.key,
+    this.size = 16,
+    this.gradient = AppTheme.goldGradient,
+  });
 
   @override
   Widget build(BuildContext context) {
     return ShaderMask(
       blendMode: BlendMode.srcIn,
-      shaderCallback: (bounds) => AppTheme.goldGradient.createShader(bounds),
+      shaderCallback: (bounds) => gradient.createShader(bounds),
       child: Text(
         text,
         style: TextStyle(
@@ -203,7 +214,13 @@ class _TierHeader extends StatelessWidget {
       children: [
         Row(
           children: [
-            GoldText(tier.name.toUpperCase(), size: 15),
+            GoldText(
+              tier.name.toUpperCase(),
+              size: 15,
+              gradient: tier.isMythic
+                  ? AppTheme.mythicGradient
+                  : AppTheme.goldGradient,
+            ),
             const SizedBox(width: 10),
             Text(
               'Levels ${tier.firstLevel}–${tier.lastLevel}',
@@ -216,7 +233,7 @@ class _TierHeader extends StatelessWidget {
               '$done/10',
               style: theme.textTheme.labelLarge?.copyWith(
                 color: done == 10
-                    ? AppTheme.gold
+                    ? (tier.isMythic ? AppTheme.mythic : AppTheme.gold)
                     : theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -263,34 +280,30 @@ class _LevelMedal extends StatelessWidget {
     final theme = Theme.of(context);
     final cleared = best != null;
     final current = unlocked && !cleared;
+    final mythic = level.tier.isMythic;
+    final accent = mythic ? AppTheme.mythic : AppTheme.gold;
 
     final BoxDecoration decoration;
     final Color textColor;
     if (cleared) {
       decoration = BoxDecoration(
-        gradient: AppTheme.goldGradient,
+        gradient: mythic ? AppTheme.mythicGradient : AppTheme.goldGradient,
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
-          BoxShadow(
-            color: AppTheme.gold.withValues(alpha: 0.25),
-            blurRadius: 10,
-          ),
+          BoxShadow(color: accent.withValues(alpha: 0.25), blurRadius: 10),
         ],
       );
-      textColor = const Color(0xFF1C1505);
+      textColor = mythic ? const Color(0xFF1A0F33) : const Color(0xFF1C1505);
     } else if (current) {
       decoration = BoxDecoration(
         color: theme.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.gold, width: 2),
+        border: Border.all(color: accent, width: 2),
         boxShadow: [
-          BoxShadow(
-            color: AppTheme.gold.withValues(alpha: 0.35),
-            blurRadius: 14,
-          ),
+          BoxShadow(color: accent.withValues(alpha: 0.35), blurRadius: 14),
         ],
       );
-      textColor = AppTheme.gold;
+      textColor = accent;
     } else {
       decoration = BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
@@ -352,6 +365,75 @@ class _LevelMedal extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Divider between the Extreme and Mythic halves of the list.
+class _MythicBanner extends StatelessWidget {
+  final int cleared;
+  const _MythicBanner({required this.cleared});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final open = cleared >= 50;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: AppTheme.mythicGradient,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      padding: const EdgeInsets.all(1.5),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16.5),
+          gradient: const RadialGradient(
+            center: Alignment(1, -1),
+            radius: 1.5,
+            colors: [Color(0xFF2A1C47), AppTheme.obsidian],
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const GoldText(
+              'MYTHIC',
+              size: 22,
+              gradient: AppTheme.mythicGradient,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Levels 51–100. Harder than anything above: rows that only '
+              'tell you how many letters are right, a ticking clock, and '
+              'letters you are not allowed to type.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Icon(
+                  open ? Icons.lock_open_rounded : Icons.lock_rounded,
+                  size: 16,
+                  color: AppTheme.mythic,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  open
+                      ? '${(cleared - 50).clamp(0, 50)} of 50 cleared'
+                      : 'Clear level 50 to open',
+                  style: const TextStyle(
+                    color: AppTheme.mythic,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
