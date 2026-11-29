@@ -25,6 +25,16 @@ List<LetterState> scoreGuess(String guess, String target) {
   return result;
 }
 
+/// How many letters of [guess] are in the right place and how many are in
+/// the word but elsewhere, for levels that hide which tiles are which.
+({int correct, int present}) guessCounts(String guess, String target) {
+  final states = scoreGuess(guess, target);
+  return (
+    correct: states.where((s) => s == LetterState.correct).length,
+    present: states.where((s) => s == LetterState.present).length,
+  );
+}
+
 String ordinal(int n) {
   if (n % 100 >= 11 && n % 100 <= 13) return '${n}th';
   switch (n % 10) {
@@ -150,8 +160,9 @@ String shareText({
   required bool hardMode,
   int hintsUsed = 0,
   DateTime? dailyDate,
+  String? title,
 }) {
-  final title = dailyDate != null
+  title ??= dailyDate != null
       ? 'Wordle Future #${dailyNumber(dailyDate)}'
       : 'Wordle Future';
   final score =
