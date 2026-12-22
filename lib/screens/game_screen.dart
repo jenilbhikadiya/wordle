@@ -8,6 +8,7 @@ import '../game/game_controller.dart';
 import '../theme/app_theme.dart';
 import '../theme/premium_route.dart';
 import '../widgets/board.dart';
+import '../widgets/confetti.dart';
 import '../widgets/info_sheets.dart';
 import '../widgets/keyboard.dart';
 import '../widgets/result_sheet.dart';
@@ -49,6 +50,9 @@ class _GameScreenState extends State<GameScreen>
   String? _toast;
   bool _toastIsError = false;
   Timer? _toastTimer;
+  // Bumped on each win so a fresh burst of confetti plays
+  int _celebration = 0;
+  Timer? _celebrationTimer;
 
   @override
   void initState() {
@@ -63,13 +67,26 @@ class _GameScreenState extends State<GameScreen>
   @override
   void dispose() {
     _toastTimer?.cancel();
+    _celebrationTimer?.cancel();
     _shake.dispose();
     _focus.dispose();
     _game.dispose();
     super.dispose();
   }
 
-  void _shakeRow() => _shake.forward(from: 0);
+  void _shakeRow() {
+    HapticFeedback.lightImpact();
+    _shake.forward(from: 0);
+  }
+
+  void _celebrate() {
+    HapticFeedback.mediumImpact();
+    _celebrationTimer?.cancel();
+    setState(() => _celebration = _celebration.abs() + 1);
+    _celebrationTimer = Timer(Confetti.duration, () {
+      if (mounted) setState(() => _celebration = -_celebration.abs());
+    });
+  }
 
   void _showToast(String message, {bool isError = false}) {
     if (!mounted) return;
@@ -86,6 +103,7 @@ class _GameScreenState extends State<GameScreen>
   Future<void> _onFinished(GameResult result) async {
     // A finished game shows the result after the winning bounce plays
     if (!result.restored) {
+      if (result.won && mounted) _celebrate();
       await Future.delayed(const Duration(milliseconds: 900));
     }
     if (!mounted) return;
@@ -242,6 +260,13 @@ class _GameScreenState extends State<GameScreen>
                           ],
                         ),
                         _Toast(message: _toast, isError: _toastIsError),
+                        if (_celebration > 0)
+                          Positioned.fill(
+                            child: Confetti(
+                              key: ValueKey(_celebration),
+                              colors: _confettiColors(context),
+                            ),
+                          ),
                       ],
                     ),
             ),
@@ -253,6 +278,12 @@ class _GameScreenState extends State<GameScreen>
       },
     );
   }
+}
+
+List<Color> _confettiColors(BuildContext context) {
+  final c = GameColors.of(context);
+  final scheme = Theme.of(context).colorScheme;
+  return [c.correct, c.present, scheme.primary, c.streak, scheme.secondary];
 }
 
 class _HintButton extends StatelessWidget {

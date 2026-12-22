@@ -74,7 +74,7 @@ class GameColors extends ThemeExtension<GameColors> {
 
   /// Orange and blue in place of green and yellow, for colour-blind players.
   static const contrastCorrect = Color(0xFFF5793A);
-  static const contrastPresent = Color(0xFF85C0F9);
+  static const contrastPresent = Color(0xFF3B8EDB);
 
   GameColors highContrast() => GameColors(
     correct: contrastCorrect,
