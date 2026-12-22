@@ -18,7 +18,16 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A daily word puzzle with practice mode, streaks and a calendar.">
+  <meta name="description" content="A daily word puzzle with practice mode, streaks, a calendar and 100 extreme levels.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+
+  <!-- Link previews -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Wordle Future">
+  <meta property="og:description" content="A new word every day, unlimited practice and 100 extreme levels.">
+  <meta property="og:image" content="icons/Icon-512.png">
+  <meta name="twitter:card" content="summary">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -31,9 +40,49 @@
 
   <title>Wordle</title>
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#4F5BD5">
+  <meta name="theme-color" content="#F8F8FA" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121317" media="(prefers-color-scheme: dark)">
+  <style>
+    html, body { margin: 0; height: 100%; background: #F8F8FA; }
+    #splash {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #666B75; transition: opacity .25s ease;
+    }
+    #splash .tiles { display: flex; gap: 6px; }
+    #splash .tiles span {
+      width: 34px; height: 34px; border-radius: 7px; color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 18px;
+      animation: pop 1.2s ease-in-out infinite;
+    }
+    #splash .tiles span:nth-child(odd) { background: #2F9E66; }
+    #splash .tiles span:nth-child(even) { background: #D6A419; }
+    #splash .tiles span:nth-child(3) { background: #7C818A; }
+    #splash .tiles span:nth-child(2) { animation-delay: .1s; }
+    #splash .tiles span:nth-child(3) { animation-delay: .2s; }
+    #splash .tiles span:nth-child(4) { animation-delay: .3s; }
+    #splash .tiles span:nth-child(5) { animation-delay: .4s; }
+    #splash .tiles span:nth-child(6) { animation-delay: .5s; }
+    @keyframes pop { 0%, 60%, 100% { transform: scale(1); } 30% { transform: scale(1.12); } }
+    @media (prefers-color-scheme: dark) {
+      html, body { background: #121317; }
+      #splash { color: #9EA3AD; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #splash .tiles span { animation: none; }
+    }
+  </style>
 </head>
 <body>
+  <div id="splash" aria-label="Loading Wordle">
+    <div class="tiles" aria-hidden="true">
+      <span>W</span><span>O</span><span>R</span><span>D</span><span>L</span><span>E</span>
+    </div>
+    <div>Loading…</div>
+  </div>
+  <noscript>Wordle needs JavaScript to run.</noscript>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

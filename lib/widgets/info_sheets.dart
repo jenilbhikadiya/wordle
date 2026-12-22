@@ -23,7 +23,7 @@ class _SettingsSheet extends StatelessWidget {
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -40,6 +40,16 @@ class _SettingsSheet extends StatelessWidget {
                 ),
                 value: settings.hardMode,
                 onChanged: settings.setHardMode,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('High contrast colours'),
+                subtitle: const Text(
+                  'Orange and blue tiles instead of green and yellow, '
+                  'for colour-blind players.',
+                ),
+                value: settings.highContrast,
+                onChanged: settings.setHighContrast,
               ),
               const Divider(height: 24),
               Text('Appearance', style: theme.textTheme.titleMedium),

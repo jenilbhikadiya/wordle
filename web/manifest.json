@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#F8F8FA",
     "theme_color": "#4F5BD5",
-    "description": "A daily word puzzle with practice mode, streaks and a calendar.",
+    "description": "A daily word puzzle with practice mode, streaks, a calendar and 100 extreme levels.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
@@ -31,5 +31,9 @@
             "type": "image/png",
             "purpose": "maskable"
         }
+    ],
+    "categories": [
+        "games",
+        "education"
     ]
 }

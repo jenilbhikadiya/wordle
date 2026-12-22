@@ -16,11 +16,14 @@ class Board extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final length = game.wordLength;
+    final rows = game.maxAttempts;
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = 6.0;
-        final byWidth = (constraints.maxWidth - gap * (length - 1)) / length;
-        final byHeight = (constraints.maxHeight - gap * 5) / 6;
+        final spare = game.countsOnly ? _countsWidth + gap : 0.0;
+        final byWidth =
+            (constraints.maxWidth - spare - gap * (length - 1)) / length;
+        final byHeight = (constraints.maxHeight - gap * (rows - 1)) / rows;
         final size = math
             .min(66.0, math.min(byWidth, byHeight))
             .floorToDouble();
@@ -29,9 +32,9 @@ class Board extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (int r = 0; r < GameController.maxAttempts; r++)
+              for (int r = 0; r < rows; r++)
                 Padding(
-                  padding: EdgeInsets.only(bottom: r == 5 ? 0 : gap),
+                  padding: EdgeInsets.only(bottom: r == rows - 1 ? 0 : gap),
                   child: _buildRow(r, size, gap),
                 ),
             ],
@@ -50,11 +53,12 @@ class Board extends StatelessWidget {
         : isCurrent
         ? game.input
         : '';
-    final states = isSubmitted
-        ? scoreGuess(game.guesses[r], game.target)
-        : null;
     final isWinningRow =
         game.status == GameStatus.won && r == game.guesses.length - 1;
+    // Count-only levels never colour a row, except the winning one
+    final states = isSubmitted && (!game.countsOnly || isWinningRow)
+        ? scoreGuess(game.guesses[r], game.target)
+        : null;
 
     final row = Row(
       mainAxisSize: MainAxisSize.min,
@@ -78,23 +82,104 @@ class Board extends StatelessWidget {
                   Duration(milliseconds: 90 * c),
             ),
           ),
+        if (game.countsOnly) ...[
+          SizedBox(width: gap),
+          SizedBox(
+            width: _countsWidth,
+            child: isSubmitted && !isWinningRow
+                ? _RowCounts(
+                    counts: guessCounts(game.guesses[r], game.target),
+                    size: size,
+                  )
+                : null,
+          ),
+        ],
       ],
     );
 
+    // What a screen reader says for the row, e.g. "Guess 1, C correct, ..."
+    final String label;
+    if (isSubmitted && states != null) {
+      final letters = [
+        for (int c = 0; c < length; c++)
+          '${word[c].toUpperCase()} ${states[c].name}',
+      ];
+      label = 'Guess ${r + 1}, ${letters.join(', ')}';
+    } else if (isSubmitted) {
+      final n = guessCounts(game.guesses[r], game.target);
+      label =
+          'Guess ${r + 1}, ${word.toUpperCase()}, '
+          '${n.correct} in place, ${n.present} elsewhere';
+    } else if (isCurrent) {
+      label = word.isEmpty
+          ? 'Row ${r + 1}, empty'
+          : 'Row ${r + 1}, typing ${word.toUpperCase()}';
+    } else {
+      label = 'Row ${r + 1}, empty';
+    }
+
     // Every row keeps the same wrapper so its tiles survive becoming
     // submitted, which is when they flip; only the current row moves.
-    return AnimatedBuilder(
-      animation: shake,
-      builder: (context, child) => Transform.translate(
-        offset: Offset(
-          isCurrent
-              ? math.sin(shake.value * math.pi * 6) * 8 * (1 - shake.value)
-              : 0,
-          0,
+    return Semantics(
+      label: label,
+      excludeSemantics: true,
+      child: AnimatedBuilder(
+        animation: shake,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(
+            isCurrent
+                ? math.sin(shake.value * math.pi * 6) * 8 * (1 - shake.value)
+                : 0,
+            0,
+          ),
+          child: child,
         ),
-        child: child,
+        child: row,
       ),
-      child: row,
+    );
+  }
+}
+
+const _countsWidth = 40.0;
+
+/// How many letters of a row are right, for count-only levels: green-style
+/// count for right place, yellow-style count for right letter, wrong place.
+class _RowCounts extends StatelessWidget {
+  final ({int correct, int present}) counts;
+  final double size;
+  const _RowCounts({required this.counts, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GameColors.of(context);
+    Widget chip(int n, Color color, String label) => Semantics(
+      label: '$n $label',
+      child: Container(
+        width: _countsWidth,
+        height: math.min(22, size / 2 - 2),
+        margin: const EdgeInsets.symmetric(vertical: 1),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: n > 0 ? color : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: color, width: 1.5),
+        ),
+        child: Text(
+          '$n',
+          style: TextStyle(
+            color: n > 0 ? colors.onTile : color,
+            fontWeight: FontWeight.w900,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        chip(counts.correct, colors.correct, 'in the right place'),
+        chip(counts.present, colors.present, 'in the word, wrong place'),
+      ],
     );
   }
 }
@@ -216,6 +301,20 @@ class _TileState extends State<Tile> with TickerProviderStateMixin {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: fill,
+                  gradient: colors.luxe && fill != Colors.transparent
+                      ? _sheen(fill)
+                      : null,
+                  boxShadow:
+                      colors.luxe &&
+                          flipped &&
+                          widget.state == LetterState.correct
+                      ? [
+                          BoxShadow(
+                            color: fill.withValues(alpha: 0.45),
+                            blurRadius: 14,
+                          ),
+                        ]
+                      : null,
                   borderRadius: BorderRadius.circular(widget.size * 0.12),
                   border: Border.all(
                     color: showHint
@@ -242,3 +341,15 @@ class _TileState extends State<Tile> with TickerProviderStateMixin {
     );
   }
 }
+
+/// A metallic highlight across a filled tile, for the premium theme.
+LinearGradient _sheen(Color base) => LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [
+    Color.lerp(base, Colors.white, 0.28)!,
+    base,
+    Color.lerp(base, Colors.black, 0.25)!,
+  ],
+  stops: const [0, 0.55, 1],
+);
