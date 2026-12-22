@@ -97,20 +97,45 @@ class Board extends StatelessWidget {
       ],
     );
 
+    // What a screen reader says for the row, e.g. "Guess 1, C correct, ..."
+    final String label;
+    if (isSubmitted && states != null) {
+      final letters = [
+        for (int c = 0; c < length; c++)
+          '${word[c].toUpperCase()} ${states[c].name}',
+      ];
+      label = 'Guess ${r + 1}, ${letters.join(', ')}';
+    } else if (isSubmitted) {
+      final n = guessCounts(game.guesses[r], game.target);
+      label =
+          'Guess ${r + 1}, ${word.toUpperCase()}, '
+          '${n.correct} in place, ${n.present} elsewhere';
+    } else if (isCurrent) {
+      label = word.isEmpty
+          ? 'Row ${r + 1}, empty'
+          : 'Row ${r + 1}, typing ${word.toUpperCase()}';
+    } else {
+      label = 'Row ${r + 1}, empty';
+    }
+
     // Every row keeps the same wrapper so its tiles survive becoming
     // submitted, which is when they flip; only the current row moves.
-    return AnimatedBuilder(
-      animation: shake,
-      builder: (context, child) => Transform.translate(
-        offset: Offset(
-          isCurrent
-              ? math.sin(shake.value * math.pi * 6) * 8 * (1 - shake.value)
-              : 0,
-          0,
+    return Semantics(
+      label: label,
+      excludeSemantics: true,
+      child: AnimatedBuilder(
+        animation: shake,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(
+            isCurrent
+                ? math.sin(shake.value * math.pi * 6) * 8 * (1 - shake.value)
+                : 0,
+            0,
+          ),
+          child: child,
         ),
-        child: child,
+        child: row,
       ),
-      child: row,
     );
   }
 }

@@ -72,6 +72,7 @@ class _GameScreenState extends State<GameScreen>
   void _shakeRow() => _shake.forward(from: 0);
 
   void _showToast(String message, {bool isError = false}) {
+    if (!mounted) return;
     _toastTimer?.cancel();
     setState(() {
       _toast = message;
@@ -87,6 +88,7 @@ class _GameScreenState extends State<GameScreen>
     if (!result.restored) {
       await Future.delayed(const Duration(milliseconds: 900));
     }
+    if (!mounted) return;
     // An Extreme level keeps its word secret so it can be tried again
     if (!result.won && !result.restored && !_game.isExtreme) {
       _showToast(_game.target.toUpperCase());

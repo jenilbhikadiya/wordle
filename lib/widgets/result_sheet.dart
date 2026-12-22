@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app_settings.dart';
 import '../game/extreme_levels.dart';
 import '../game/game_controller.dart';
 import '../theme/app_theme.dart';
@@ -118,13 +119,24 @@ class _ResultSheet extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () async {
-                      await Clipboard.setData(
-                        ClipboardData(text: game.share()),
+                      final text = game.share(
+                        highContrast: AppSettings.instance.highContrast,
                       );
+                      // Some browsers block the clipboard, e.g. outside https
+                      var copied = true;
+                      try {
+                        await Clipboard.setData(ClipboardData(text: text));
+                      } catch (_) {
+                        copied = false;
+                      }
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Result copied to clipboard'),
+                          SnackBar(
+                            content: Text(
+                              copied
+                                  ? 'Result copied to clipboard'
+                                  : "Couldn't copy your result",
+                            ),
                           ),
                         );
                       }

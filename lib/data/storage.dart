@@ -148,6 +148,12 @@ class Storage {
   Future<void> setHardMode(bool value) async =>
       (await _prefs).setBool('hard_mode', value);
 
+  Future<bool> highContrast() async =>
+      (await _prefs).getBool('high_contrast') ?? false;
+
+  Future<void> setHighContrast(bool value) async =>
+      (await _prefs).setBool('high_contrast', value);
+
   /// 'system', 'light' or 'dark'.
   Future<String> themeMode() async =>
       (await _prefs).getString('theme_mode') ?? 'system';

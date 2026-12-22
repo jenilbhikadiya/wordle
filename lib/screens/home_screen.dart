@@ -22,7 +22,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _points = 0;
   int _streak = 0;
   int? _todayLength;
@@ -36,9 +36,22 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _today = dayOnly(DateTime.now());
     _load();
     _maybeShowHelp();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Coming back to the app on a new day shows the new day's puzzle.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load();
   }
 
   Future<void> _maybeShowHelp() async {
@@ -81,8 +94,12 @@ class _HomeScreenState extends State<HomeScreen> {
     _load();
   }
 
+  // Read the date now, not from the last load, in case midnight has passed
   void _playDaily() => _open(
-    GameScreen(dailyDate: _today, hardMode: AppSettings.instance.hardMode),
+    GameScreen(
+      dailyDate: dayOnly(DateTime.now()),
+      hardMode: AppSettings.instance.hardMode,
+    ),
   );
 
   void _playPractice(int length) => _open(

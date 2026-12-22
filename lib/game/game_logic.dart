@@ -161,6 +161,7 @@ String shareText({
   int hintsUsed = 0,
   DateTime? dailyDate,
   String? title,
+  bool highContrast = false,
 }) {
   title ??= dailyDate != null
       ? 'Wordle Future #${dailyNumber(dailyDate)}'
@@ -176,9 +177,9 @@ String shareText({
         return scoreGuess(g, target).map((s) {
           switch (s) {
             case LetterState.correct:
-              return '🟩';
+              return highContrast ? '🟧' : '🟩';
             case LetterState.present:
-              return '🟨';
+              return highContrast ? '🟦' : '🟨';
             case LetterState.absent:
               return '⬛';
           }

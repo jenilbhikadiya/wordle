@@ -20,8 +20,10 @@ class WordleApp extends StatelessWidget {
       builder: (context, _) => MaterialApp(
         title: 'Wordle',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
+        theme: AppTheme.light(highContrast: AppSettings.instance.highContrast),
+        darkTheme: AppTheme.dark(
+          highContrast: AppSettings.instance.highContrast,
+        ),
         themeMode: AppSettings.instance.themeMode,
         home: const HomeScreen(),
       ),

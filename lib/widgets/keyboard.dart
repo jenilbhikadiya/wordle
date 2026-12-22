@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../game/game_logic.dart';
 import '../theme/app_theme.dart';
@@ -98,7 +99,7 @@ class GameKeyboard extends StatelessWidget {
       background: bg,
       foreground: bg == null ? null : colors.onTile,
       onTap: () => onLetter(k),
-      semanticLabel: k,
+      semanticLabel: state == null ? k : '$k, ${state.name}',
       child: Text(
         k.toUpperCase(),
         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
@@ -134,12 +135,16 @@ class _Key extends StatelessWidget {
         child: Semantics(
           button: true,
           label: semanticLabel,
+          excludeSemantics: true,
           child: Material(
             color: background ?? colors.key,
             borderRadius: BorderRadius.circular(8),
             child: InkWell(
               borderRadius: BorderRadius.circular(8),
-              onTap: onTap,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onTap();
+              },
               child: SizedBox(
                 height: 56,
                 child: Center(

@@ -72,6 +72,24 @@ class GameColors extends ThemeExtension<GameColors> {
     luxe: true,
   );
 
+  /// Orange and blue in place of green and yellow, for colour-blind players.
+  static const contrastCorrect = Color(0xFFF5793A);
+  static const contrastPresent = Color(0xFF85C0F9);
+
+  GameColors highContrast() => GameColors(
+    correct: contrastCorrect,
+    present: contrastPresent,
+    absent: absent,
+    onTile: onTile,
+    emptyBorder: emptyBorder,
+    filledBorder: filledBorder,
+    key: key,
+    onKey: onKey,
+    streak: streak,
+    hint: hint,
+    luxe: luxe,
+  );
+
   static GameColors of(BuildContext context) =>
       Theme.of(context).extension<GameColors>()!;
 
@@ -101,7 +119,7 @@ class GameColors extends ThemeExtension<GameColors> {
 class AppTheme {
   static const _brand = Color(0xFF4F5BD5);
 
-  static ThemeData light() => _build(
+  static ThemeData light({bool highContrast = false}) => _build(
     ColorScheme.fromSeed(
       seedColor: _brand,
       brightness: Brightness.light,
@@ -114,10 +132,10 @@ class AppTheme {
       onSurfaceVariant: const Color(0xFF666B75),
       outlineVariant: const Color(0xFFE2E4E9),
     ),
-    GameColors.light,
+    highContrast ? GameColors.light.highContrast() : GameColors.light,
   );
 
-  static ThemeData dark() => _build(
+  static ThemeData dark({bool highContrast = false}) => _build(
     ColorScheme.fromSeed(
       seedColor: _brand,
       brightness: Brightness.dark,
@@ -131,7 +149,7 @@ class AppTheme {
       onSurfaceVariant: const Color(0xFF9EA3AD),
       outlineVariant: const Color(0xFF2E3138),
     ),
-    GameColors.dark,
+    highContrast ? GameColors.dark.highContrast() : GameColors.dark,
   );
 
   /// Gold on obsidian, used for the Extreme levels whatever the app theme.

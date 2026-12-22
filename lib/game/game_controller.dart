@@ -153,8 +153,17 @@ class GameController extends ChangeNotifier {
       );
     }
 
+    if (_disposed) return;
     status = GameStatus.playing;
     final won = guesses.isNotEmpty && guesses.last == target;
+    // The app closed while the last row was flipping, so the game ended but
+    // was never scored. Score it now instead of showing it as already done.
+    if (isDaily &&
+        (won || guesses.length >= maxAttempts) &&
+        await Storage.instance.dailyResult(_dayKey) == null) {
+      await _finish(won);
+      return;
+    }
     if (won || guesses.length >= maxAttempts) {
       status = won ? GameStatus.won : GameStatus.lost;
       result = GameResult(
@@ -168,6 +177,7 @@ class GameController extends ChangeNotifier {
         restored: true,
       );
     }
+    if (_disposed) return;
     if (timeLeft != null && status == GameStatus.playing) {
       _clock = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     }
@@ -189,10 +199,20 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     _clock?.cancel();
     super.dispose();
+  }
+
+  // Async work (loading words, a row flipping) can finish after the screen
+  // has closed, so never notify a disposed controller.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
   }
 
   void type(String letter) {
@@ -228,6 +248,7 @@ class GameController extends ChangeNotifier {
     if (isDaily) Storage.instance.saveDailyGuesses(_dayKey, guesses);
 
     // Let the row flip before colouring the keyboard
+    // A row that is still flipping when the screen closes is still scored.
     await Future.delayed(rowRevealTime);
     _updateKeyStates(guess);
     _revealing = false;
@@ -276,7 +297,7 @@ class GameController extends ChangeNotifier {
       timedOut: _timedOut && !won,
     );
     notifyListeners();
-    onFinished?.call(result!);
+    if (!_disposed) onFinished?.call(result!);
   }
 
   int _pointsForWin() {
@@ -337,7 +358,7 @@ class GameController extends ChangeNotifier {
     }
   }
 
-  String share() => shareText(
+  String share({bool highContrast = false}) => shareText(
     guesses: guesses,
     target: target,
     wordLength: wordLength,
@@ -347,5 +368,6 @@ class GameController extends ChangeNotifier {
     hintsUsed: hints.length,
     dailyDate: dailyDate,
     title: isExtreme ? 'Wordle Future · Extreme ${level!.number}' : null,
+    highContrast: highContrast && !isExtreme,
   );
 }
